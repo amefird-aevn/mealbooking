@@ -66,6 +66,7 @@ function handleBootstrap() {
     meals: readSheetObjects(ss, SHEET_NAMES.meals).map((r) => ({
       code: normalizeCode(r.mlcode),
       name: normalizeText(r.mlname),
+      mldsc1: normalizeText(getRowField(r, 'mldsc1')),
       mlev04: normalizeCode(r.mlev04),
       isOvertime: isYesValue(r.mnev04) || isYesValue(r.mlev04)
     })).filter((r) => r.code),
@@ -175,6 +176,7 @@ function handleSubmit(payload) {
   const meals = readSheetObjects(ss, SHEET_NAMES.meals).map((r) => ({
     code: normalizeCode(r.mlcode),
     name: normalizeText(r.mlname),
+    mldsc1: normalizeText(getRowField(r, 'mldsc1')),
     mlev04: normalizeCode(r.mlev04),
     isOvertime: isYesValue(r.mnev04) || isYesValue(r.mlev04)
   })).filter((r) => r.code);
@@ -661,6 +663,21 @@ function normalizeText(value) {
 
 function normalizeCode(value) {
   return normalizeText(value).toUpperCase();
+}
+
+function getRowField(row, fieldName) {
+  if (!row || typeof row !== 'object') return '';
+
+  const target = normalizeText(fieldName).toLowerCase();
+  const keys = Object.keys(row);
+
+  for (let i = 0; i < keys.length; i++) {
+    if (normalizeText(keys[i]).toLowerCase() === target) {
+      return row[keys[i]];
+    }
+  }
+
+  return '';
 }
 
 function isYesValue(value) {

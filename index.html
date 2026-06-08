@@ -503,6 +503,17 @@
       cursor: not-allowed;
     }
 
+    .input-group .meal-desc {
+      margin-top: 6px;
+      padding: 7px 9px;
+      font-size: 11px;
+      line-height: 1.45;
+      color: #475569;
+      background: #f1f5f9;
+      border-radius: 10px;
+      border: 1px solid rgba(15, 23, 42, 0.06);
+    }
+
     .sticky-footer {
       position: sticky;
       bottom: 0;
@@ -646,10 +657,10 @@
   </div>
 
   <script>
-    const APP_VERSION = "2026-06-07-8";
+    const APP_VERSION = "2026-06-08-2";
     const DAY_NAMES = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
     // const API_BASE_URL = "https://script.google.com/macros/s/AKfycbwot31d9IRGYRFd_gXHV_U7F7k50bD2_bGPuAvIjghap9fR3vN1kugLmz0Mv-E_bNrD/exec";
-    const API_BASE_URL = "https://script.google.com/macros/s/AKfycbyA9qg3ZOxYTCxyro81YNGMlRJ_ujotNJ2_2yplx3JPu0k8c1yVbXXlhnb6_wB8kFSSbA/exec";
+    const API_BASE_URL = "https://script.google.com/macros/s/AKfycbxUT83jZ03rKV5TUC0L0ycECWIDSY-xGAYEIvb46XIfaDAuSYX6wlXYbpQAA448i7g6eg/exec";
 
     // Force a versioned URL so users don't stay on stale HTML after deploy.
     (function enforceVersionedUrl() {
@@ -875,6 +886,14 @@
       entry.overtimeMenuTouched = false;
     }
 
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
     function optionsHtml(items, selectedValue, placeholderText) {
       const start = placeholderText ? `<option value="">${placeholderText}</option>` : "";
       const optionMarkup = items
@@ -884,6 +903,33 @@
         })
         .join("");
       return `${start}${optionMarkup}`;
+    }
+
+    function mealOptionsHtml(items, selectedValue, placeholderText) {
+      const start = placeholderText ? `<option value="">${placeholderText}</option>` : "";
+      const optionMarkup = items
+        .map((item) => {
+          const isSelected = item.code === selectedValue ? " selected" : "";
+          return `<option value="${item.code}"${isSelected}>${escapeHtml(item.name)}</option>`;
+        })
+        .join("");
+      return `${start}${optionMarkup}`;
+    }
+
+    function getMealByCode(mealCode) {
+      if (!mealCode) return null;
+      return workbookState.meals.find((item) => item.code === mealCode) || null;
+    }
+
+    function getMealDesc(meal) {
+      if (!meal) return "";
+      return normalizeText(meal.mldsc1 || meal.dsc1 || meal.MLDSC1 || "");
+    }
+
+    function mealDescHtml(meal) {
+      const desc = getMealDesc(meal);
+      if (!desc) return "";
+      return `<div class="meal-desc">${escapeHtml(desc)}</div>`;
     }
 
     function isDayUntouched(entry) {
@@ -963,12 +1009,19 @@
         entry.overtimeMenuCode = overtimeMenus[0].code;
       }
 
-      const mealOptions = optionsHtml(mainMeals, entry.mealCode, "Chọn bữa chính");
+      const mealOptions = mealOptionsHtml(mainMeals, entry.mealCode, "Chọn bữa chính");
       const menuOptions = optionsHtml(menus, entry.menuCode, "Chọn món ăn");
-      const overtimeMealOptions = optionsHtml(overtimeMeals, entry.overtimeMealCode, "Chọn bữa tăng ca");
+      const overtimeMealOptions = mealOptionsHtml(overtimeMeals, entry.overtimeMealCode, "Chọn bữa tăng ca");
       const overtimeMenuOptions = optionsHtml(overtimeMenus, entry.overtimeMenuCode, "Chọn món tăng ca");
       const overtimeDisabled = isDayOff || entry.overtime !== "Y";
       const overtimeMenuDisabled = overtimeDisabled || !entry.overtimeMealCode;
+
+      const selectedMainMeal = mainMeals.find((item) => item.code === entry.mealCode) || getMealByCode(entry.mealCode);
+      const selectedOvertimeMeal = entry.overtime === "Y"
+        ? (overtimeMeals.find((item) => item.code === entry.overtimeMealCode) || getMealByCode(entry.overtimeMealCode))
+        : null;
+      const mainMealDescHtml = mealDescHtml(selectedMainMeal);
+      const overtimeMealDescHtml = mealDescHtml(selectedOvertimeMeal);
 
       return `
         <article class="menu-card">
@@ -994,6 +1047,7 @@
               <div class="input-group">
                 <label class="input-label">Bữa ăn chính</label>
                 <select class="select-field" data-day="${day.key}" data-field="mealCode"${(isDayOff || !hasShift) ? " disabled" : ""}>${mealOptions}</select>
+                ${mainMealDescHtml}
               </div>
             </div>
             <div class="field-grid two-col">
@@ -1014,6 +1068,7 @@
               <div class="input-group">
                 <label class="input-label">Bữa ăn tăng ca</label>
                 <select class="select-field" data-day="${day.key}" data-field="overtimeMealCode"${overtimeDisabled ? " disabled" : ""}>${overtimeMealOptions}</select>
+                ${overtimeMealDescHtml}
               </div>
               <div class="input-group">
                 <label class="input-label">Món ăn giờ tăng ca</label>
