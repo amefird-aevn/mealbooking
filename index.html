@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
@@ -259,6 +259,235 @@
       font-weight: 700;
     }
 
+    .menu-view-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 11px 14px;
+      border: 1px solid rgba(37, 99, 235, 0.14);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #ffffff, #f8fbff);
+      color: #1d4ed8;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.08);
+      transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+    }
+
+    .menu-view-btn:hover {
+      border-color: rgba(37, 99, 235, 0.28);
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.12);
+    }
+
+    .menu-view-btn:active {
+      transform: translateY(1px);
+    }
+
+    .menu-view-btn__icon {
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #dbeafe, #dcfce7);
+      color: #1d4ed8;
+      flex-shrink: 0;
+    }
+
+    .menu-view-btn__icon svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+    }
+
+    .menu-image-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      flex-direction: column;
+      background: #0f172a;
+      height: 100dvh;
+      max-height: 100dvh;
+      overscroll-behavior: contain;
+    }
+
+    .menu-image-overlay.show {
+      display: flex;
+    }
+
+    .menu-image-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+      background: rgba(15, 23, 42, 0.98);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+
+    .menu-image-title {
+      flex: 1;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 800;
+      color: #f8fafc;
+      letter-spacing: 0.02em;
+    }
+
+    .menu-image-back,
+    .menu-image-close {
+      border: 0;
+      border-radius: 12px;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0 14px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.1);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .menu-image-back {
+      color: #bfdbfe;
+    }
+
+    .menu-image-close {
+      width: 44px;
+      padding: 0;
+      font-size: 24px;
+      line-height: 1;
+    }
+
+    .menu-image-body {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+      padding-bottom: env(safe-area-inset-bottom);
+      background: #0f172a;
+    }
+
+    .menu-image-scroll {
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+      background: #0f172a;
+    }
+
+    .menu-image-scroll img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-width: none;
+      margin: 0 auto;
+      background: #fff;
+      user-select: none;
+      -webkit-user-drag: none;
+      image-rendering: auto;
+    }
+
+    .menu-image-zoom-bar {
+      position: absolute;
+      left: 50%;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+      z-index: 3;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .menu-image-zoom-bar.show {
+      display: flex;
+    }
+
+    .menu-image-zoom-btn {
+      border: 0;
+      border-radius: 999px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+    }
+
+    .menu-image-zoom-label {
+      min-width: 52px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #cbd5e1;
+    }
+
+    .menu-image-frame {
+      display: none;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #fff;
+    }
+
+    .menu-image-frame.is-active {
+      display: block;
+    }
+
+    .menu-image-loader {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 700;
+      background: #0f172a;
+      z-index: 2;
+    }
+
+    .menu-image-loader.hidden {
+      display: none;
+    }
+
+    .menu-image-loader .spinner {
+      width: 24px;
+      height: 24px;
+      border-width: 3px;
+      border-color: rgba(191, 219, 254, 0.35);
+      border-top-color: #60a5fa;
+    }
+
+    .menu-image-hint {
+      margin: 0;
+      padding: 0 20px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+      text-align: center;
+      line-height: 1.45;
+    }
 
     .menu-stack {
       display: grid;
@@ -635,6 +864,16 @@
             <div id="employeeCodeLabel" class="employee-meta">Mã nhân viên: AE0791</div>
           </div>
 
+          <button id="menuImageButton" class="menu-view-btn" type="button" aria-label="Xem thực đơn tuần tới">
+            <span class="menu-view-btn__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <path d="M7 8h10M7 12h10M7 16h6"></path>
+              </svg>
+            </span>
+            <span class="menu-view-btn__text">Xem thực đơn tuần tới</span>
+          </button>
+
           <div id="dayPicker" class="day-picker"></div>
           <p class="day-legend">Trạng thái ngày: trắng = chưa chọn, đỏ = chọn thiếu, xanh = hoàn tất, vàng = nghỉ.</p>
 
@@ -656,8 +895,42 @@
     </div>
   </div>
 
+  <div id="menuImageOverlay" class="menu-image-overlay" aria-hidden="true">
+    <div class="menu-image-toolbar">
+      <button id="menuImageBack" class="menu-image-back" type="button">← Trở về</button>
+      <div class="menu-image-title">Thực đơn tuần tới</div>
+      <button id="menuImageClose" class="menu-image-close" type="button" aria-label="Đóng">×</button>
+    </div>
+    <div class="menu-image-body">
+      <div id="menuImageLoader" class="menu-image-loader">
+        <span class="spinner"></span>
+        <span>Đang tải thực đơn...</span>
+        <p class="menu-image-hint">Chụm 2 ngón hoặc nút +/− để phóng to; vuốt để xem chi tiết</p>
+      </div>
+      <div id="menuImageScroll" class="menu-image-scroll">
+        <img id="menuImagePreview" src="" alt="Thực đơn tuần tới" referrerpolicy="no-referrer" decoding="async" hidden />
+      </div>
+      <div id="menuImageZoomBar" class="menu-image-zoom-bar" aria-hidden="true">
+        <button id="menuImageZoomOut" class="menu-image-zoom-btn" type="button" aria-label="Thu nhỏ">−</button>
+        <span id="menuImageZoomLabel" class="menu-image-zoom-label">100%</span>
+        <button id="menuImageZoomIn" class="menu-image-zoom-btn" type="button" aria-label="Phóng to">+</button>
+      </div>
+      <iframe id="menuImageFrame" class="menu-image-frame" title="Thực đơn tuần tới" allowfullscreen></iframe>
+    </div>
+  </div>
+
   <script>
-    const APP_VERSION = "2026-06-08-2";
+    const APP_VERSION = "2026-06-08-6";
+    const MENU_IMAGE_FILE_ID = "1VClveKVEt0bSFFveOzOpSVdY6RuqWp5K";
+    const MENU_IMAGE_URL = `https://drive.usercontent.google.com/download?id=${MENU_IMAGE_FILE_ID}`;
+    const MENU_IMAGE_VIEW_URL = `https://drive.google.com/file/d/${MENU_IMAGE_FILE_ID}/preview`;
+    const MENU_IMAGE_SOURCES = [
+      MENU_IMAGE_URL,
+      `https://drive.google.com/uc?export=download&id=${MENU_IMAGE_FILE_ID}`,
+      `https://drive.google.com/uc?export=view&id=${MENU_IMAGE_FILE_ID}`,
+      `https://drive.google.com/thumbnail?id=${MENU_IMAGE_FILE_ID}&sz=w5000`
+    ];
+    const MENU_IMAGE_MIN_WIDTH = 1400;
     const DAY_NAMES = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
     // const API_BASE_URL = "https://script.google.com/macros/s/AKfycbwot31d9IRGYRFd_gXHV_U7F7k50bD2_bGPuAvIjghap9fR3vN1kugLmz0Mv-E_bNrD/exec";
     const API_BASE_URL = "https://script.google.com/macros/s/AKfycbxUT83jZ03rKV5TUC0L0ycECWIDSY-xGAYEIvb46XIfaDAuSYX6wlXYbpQAA448i7g6eg/exec";
@@ -696,6 +969,30 @@
     const logoutButton = document.getElementById("logoutButton");
     const submitButton = document.getElementById("submitButton");
     const busyOverlay = document.getElementById("busyOverlay");
+    const menuImageButton = document.getElementById("menuImageButton");
+    const menuImageOverlay = document.getElementById("menuImageOverlay");
+    const menuImageLoader = document.getElementById("menuImageLoader");
+    const menuImageScroll = document.getElementById("menuImageScroll");
+    const menuImagePreview = document.getElementById("menuImagePreview");
+    const menuImageFrame = document.getElementById("menuImageFrame");
+    const menuImageZoomBar = document.getElementById("menuImageZoomBar");
+    const menuImageZoomOut = document.getElementById("menuImageZoomOut");
+    const menuImageZoomIn = document.getElementById("menuImageZoomIn");
+    const menuImageZoomLabel = document.getElementById("menuImageZoomLabel");
+    const menuImageBack = document.getElementById("menuImageBack");
+    const menuImageClose = document.getElementById("menuImageClose");
+
+    const menuZoomState = {
+      scale: 1,
+      min: 1,
+      max: 4,
+      step: 0.35,
+      baseWidth: 0,
+      naturalWidth: 0
+    };
+    let menuPinchStartDistance = 0;
+    let menuPinchStartScale = 1;
+    let menuLastTapAt = 0;
 
     const workbookState = {
       ready: false,
@@ -779,6 +1076,147 @@
       busyOverlay.classList.toggle("show", isBusy);
       submitButton.disabled = isBusy;
       loginButton.disabled = isBusy;
+    }
+
+    function getTouchDistance(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    }
+
+    function applyMenuZoomWidth() {
+      if (!menuZoomState.baseWidth) return;
+      const width = Math.round(menuZoomState.baseWidth * menuZoomState.scale);
+      menuImagePreview.style.width = `${width}px`;
+      menuImageZoomLabel.textContent = `${Math.round(menuZoomState.scale * 100)}%`;
+    }
+
+    function initMenuImageDimensions() {
+      const naturalWidth = menuImagePreview.naturalWidth;
+      if (!naturalWidth) return;
+
+      menuZoomState.naturalWidth = naturalWidth;
+      menuZoomState.baseWidth = menuImageScroll.clientWidth || window.innerWidth;
+      const maxByNative = naturalWidth / menuZoomState.baseWidth;
+      menuZoomState.max = Math.min(6, Math.max(3, maxByNative));
+      menuZoomState.scale = 1;
+      applyMenuZoomWidth();
+      menuImageScroll.scrollTop = 0;
+      menuImageScroll.scrollLeft = 0;
+    }
+
+    function resetMenuZoom() {
+      menuZoomState.scale = 1;
+      applyMenuZoomWidth();
+      menuImageScroll.scrollTop = 0;
+      menuImageScroll.scrollLeft = 0;
+    }
+
+    function setMenuZoom(nextScale) {
+      const previousScale = menuZoomState.scale;
+      menuZoomState.scale = Math.min(menuZoomState.max, Math.max(menuZoomState.min, nextScale));
+
+      const scrollCenterX = menuImageScroll.scrollLeft + menuImageScroll.clientWidth / 2;
+      const scrollCenterY = menuImageScroll.scrollTop + menuImageScroll.clientHeight / 2;
+      applyMenuZoomWidth();
+
+      if (previousScale > 0 && menuZoomState.scale !== previousScale) {
+        const ratio = menuZoomState.scale / previousScale;
+        menuImageScroll.scrollLeft = scrollCenterX * ratio - menuImageScroll.clientWidth / 2;
+        menuImageScroll.scrollTop = scrollCenterY * ratio - menuImageScroll.clientHeight / 2;
+      }
+
+      if (menuZoomState.scale <= 1) {
+        menuImageScroll.scrollTop = 0;
+        menuImageScroll.scrollLeft = 0;
+      }
+    }
+
+    function adjustMenuZoom(delta) {
+      setMenuZoom(menuZoomState.scale + delta);
+    }
+
+    function resetMenuImageViewer() {
+      menuImageLoader.classList.remove("hidden");
+      menuImageScroll.hidden = true;
+      menuImagePreview.hidden = true;
+      menuImagePreview.removeAttribute("src");
+      menuImagePreview.style.width = "";
+      menuImageFrame.classList.remove("is-active");
+      menuImageFrame.removeAttribute("src");
+      menuImageZoomBar.classList.remove("show");
+      menuImageZoomBar.setAttribute("aria-hidden", "true");
+      menuZoomState.baseWidth = 0;
+      menuZoomState.naturalWidth = 0;
+      menuZoomState.scale = 1;
+      menuZoomState.max = 4;
+    }
+
+    function showMenuImageContent(mode) {
+      menuImageLoader.classList.add("hidden");
+      if (mode === "iframe") {
+        menuImageScroll.hidden = true;
+        menuImagePreview.hidden = true;
+        menuImageFrame.classList.add("is-active");
+        menuImageZoomBar.classList.remove("show");
+        menuImageZoomBar.setAttribute("aria-hidden", "true");
+        return;
+      }
+      menuImageFrame.classList.remove("is-active");
+      menuImageScroll.hidden = false;
+      menuImagePreview.hidden = false;
+      menuImageZoomBar.classList.add("show");
+      menuImageZoomBar.setAttribute("aria-hidden", "false");
+      resetMenuZoom();
+    }
+
+    function loadMenuImageInFrame() {
+      showMenuImageContent("iframe");
+      menuImageFrame.src = MENU_IMAGE_VIEW_URL;
+    }
+
+    function isMenuImageSharpEnough(image) {
+      return image.naturalWidth >= MENU_IMAGE_MIN_WIDTH;
+    }
+
+    function tryLoadMenuImage(urls, index) {
+      if (index >= urls.length) {
+        loadMenuImageInFrame();
+        return;
+      }
+
+      const candidate = new Image();
+      candidate.referrerPolicy = "no-referrer";
+      candidate.onload = () => {
+        const hasSharperOption = index < urls.length - 1;
+        if (hasSharperOption && !isMenuImageSharpEnough(candidate)) {
+          tryLoadMenuImage(urls, index + 1);
+          return;
+        }
+
+        menuImagePreview.src = urls[index];
+        showMenuImageContent("image");
+        initMenuImageDimensions();
+      };
+      candidate.onerror = () => {
+        tryLoadMenuImage(urls, index + 1);
+      };
+      candidate.src = urls[index];
+    }
+
+    function openMenuImageViewer() {
+      resetMenuImageViewer();
+      menuImageOverlay.classList.add("show");
+      menuImageOverlay.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+      tryLoadMenuImage(MENU_IMAGE_SOURCES, 0);
+    }
+
+    function closeMenuImageViewer() {
+      menuImageOverlay.classList.remove("show");
+      menuImageOverlay.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = "";
+      resetMenuImageViewer();
     }
 
     function setView(view) {
@@ -1376,6 +1814,59 @@
 
     logoutButton.addEventListener("click", logout);
     submitButton.addEventListener("click", submitRegistration);
+    menuImageScroll.addEventListener("touchstart", (event) => {
+      if (menuImageScroll.hidden) return;
+
+      if (event.touches.length === 2) {
+        menuPinchStartDistance = getTouchDistance(event.touches);
+        menuPinchStartScale = menuZoomState.scale;
+      }
+    }, { passive: true });
+
+    menuImageScroll.addEventListener("touchmove", (event) => {
+      if (menuImageScroll.hidden) return;
+
+      if (event.touches.length === 2 && menuPinchStartDistance > 0) {
+        event.preventDefault();
+        const distance = getTouchDistance(event.touches);
+        setMenuZoom(menuPinchStartScale * (distance / menuPinchStartDistance));
+      }
+    }, { passive: false });
+
+    menuImageScroll.addEventListener("touchend", (event) => {
+      if (menuImageScroll.hidden) return;
+
+      if (event.touches.length < 2) {
+        menuPinchStartDistance = 0;
+      }
+
+      const now = Date.now();
+      if (event.changedTouches.length === 1 && now - menuLastTapAt < 280) {
+        if (menuZoomState.scale > 1) {
+          resetMenuZoom();
+        } else {
+          setMenuZoom(2);
+        }
+      }
+      menuLastTapAt = now;
+    }, { passive: true });
+
+    menuImageScroll.addEventListener("wheel", (event) => {
+      if (menuImageScroll.hidden || !menuImageOverlay.classList.contains("show")) return;
+      event.preventDefault();
+      adjustMenuZoom(event.deltaY > 0 ? -menuZoomState.step : menuZoomState.step);
+    }, { passive: false });
+
+    menuImageZoomIn.addEventListener("click", () => adjustMenuZoom(menuZoomState.step));
+    menuImageZoomOut.addEventListener("click", () => adjustMenuZoom(-menuZoomState.step));
+    menuImageButton.addEventListener("click", openMenuImageViewer);
+    menuImageBack.addEventListener("click", closeMenuImageViewer);
+    menuImageClose.addEventListener("click", closeMenuImageViewer);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && menuImageOverlay.classList.contains("show")) {
+        closeMenuImageViewer();
+      }
+    });
 
     initNextWeekDays();
     const savedCode = localStorage.getItem("mealBookingEmployeeCode");
