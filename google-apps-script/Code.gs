@@ -61,7 +61,8 @@ function handleBootstrap() {
     registrationWindow: registration,
     shifts: readSheetObjects(ss, SHEET_NAMES.shifts).map((r) => ({
       code: normalizeCode(r.shcode),
-      name: normalizeText(r.shname)
+      name: normalizeText(r.shname),
+      shhours: parseShiftHours_(getRowField(r, 'shhours'))
     })).filter((r) => r.code),
     meals: readSheetObjects(ss, SHEET_NAMES.meals).map((r) => ({
       code: normalizeCode(r.mlcode),
@@ -171,7 +172,8 @@ function handleSubmit(payload) {
 
   const shifts = readSheetObjects(ss, SHEET_NAMES.shifts).map((r) => ({
     code: normalizeCode(r.shcode),
-    name: normalizeText(r.shname)
+    name: normalizeText(r.shname),
+    shhours: parseShiftHours_(getRowField(r, 'shhours'))
   })).filter((r) => r.code);
   const meals = readSheetObjects(ss, SHEET_NAMES.meals).map((r) => ({
     code: normalizeCode(r.mlcode),
@@ -406,6 +408,11 @@ function handleSyncMasterData(payload) {
       throw new Error('Headers are required for ' + sheetKey + '. Send non-empty data or include columns.');
     }
 
+    if (sheetKey === 'employees') {
+      syncResult[sheetKey] = syncEmployeesSheet_(ss, headers, parsed.rows);
+      return;
+    }
+
     replaceSheetData(ss, sheetName, headers, parsed.rows);
     syncResult[sheetKey] = { synced: true, rows: parsed.rows.length };
   });
@@ -425,24 +432,125 @@ function appendObjects(ss, sheetName, headers, objects) {
 }
 
 function replaceSheetData(ss, sheetName, headers, rows) {
-  const safeHeaders = Array.isArray(headers)
-    ? headers.map((h) => normalizeText(h)).filter(Boolean)
-    : [];
-
+  const safeHeaders = normalizeHeaders_(headers);
   if (safeHeaders.length === 0) {
     throw new Error('Headers are required for sheet ' + sheetName);
   }
 
   const sheet = ensureSheet(ss, sheetName, safeHeaders);
-  sheet.clearContents();
-  sheet.getRange(1, 1, 1, safeHeaders.length).setValues([safeHeaders]);
+  writeSheetDataBatch_(sheet, safeHeaders, rows || []);
+}
 
-  if (!rows || rows.length === 0) {
+function syncEmployeesSheet_(ss, headers, incomingRows) {
+  const safeHeaders = normalizeHeaders_(headers);
+  ensureHeader_(safeHeaders, 'eppasswd');
+
+  const passwordByCode = readEmployeePasswordMap_(ss);
+  const mergedRows = (incomingRows || []).map((row) => {
+    return mergeEmployeeRow_(row, safeHeaders, passwordByCode);
+  });
+
+  const sheet = ensureSheet(ss, SHEET_NAMES.employees, safeHeaders);
+  writeSheetDataBatch_(sheet, safeHeaders, mergedRows);
+
+  return {
+    synced: true,
+    rows: mergedRows.length,
+    preservedPasswords: Object.keys(passwordByCode).length
+  };
+}
+
+function mergeEmployeeRow_(row, headers, passwordByCode) {
+  const result = mapRowToHeaderObject_(row, headers);
+
+  const code = normalizeCode(getRowField(result, 'epuid'));
+  if (!code) {
+    return result;
+  }
+
+  const existingPassword = passwordByCode[code];
+  if (existingPassword) {
+    result.eppasswd = existingPassword;
+    return result;
+  }
+
+  if (!normalizeText(getRowField(result, 'eppasswd'))) {
+    result.eppasswd = buildDefaultEmployeePassword_(code);
+  }
+
+  return result;
+}
+
+function readEmployeePasswordMap_(ss) {
+  const sheet = ss.getSheetByName(SHEET_NAMES.employees);
+  if (!sheet || sheet.getLastRow() < 2) {
+    return {};
+  }
+
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0].map((h) => normalizeText(h).toLowerCase());
+  const epuidIdx = headers.indexOf('epuid');
+  const eppasswdIdx = headers.indexOf('eppasswd');
+  if (epuidIdx < 0) {
+    return {};
+  }
+
+  const passwordByCode = {};
+  for (let i = 1; i < values.length; i++) {
+    const code = normalizeCode(values[i][epuidIdx]);
+    if (!code) continue;
+
+    const password = eppasswdIdx >= 0 ? normalizeText(values[i][eppasswdIdx]) : '';
+    if (password) {
+      passwordByCode[code] = password;
+    }
+  }
+
+  return passwordByCode;
+}
+
+function buildDefaultEmployeePassword_(epuid) {
+  const code = normalizeCode(epuid);
+  const suffix = code.length >= 3 ? code.slice(-3) : code;
+  return suffix + '@AEVN';
+}
+
+function mapRowToHeaderObject_(row, headers) {
+  const result = {};
+  headers.forEach((h) => {
+    const value = getRowField(row, h);
+    result[h] = value === undefined || value === null ? '' : value;
+  });
+  return result;
+}
+
+function writeSheetDataBatch_(sheet, headers, rows) {
+  const body = rows.map((row) => headers.map((h) => {
+    const value = getRowField(row, h);
+    return value === undefined || value === null ? '' : value;
+  }));
+  const allValues = [headers].concat(body);
+
+  sheet.clearContents();
+  if (allValues.length === 0) {
     return;
   }
 
-  const values = rows.map((row) => safeHeaders.map((h) => row[h] === undefined || row[h] === null ? '' : row[h]));
-  sheet.getRange(2, 1, values.length, safeHeaders.length).setValues(values);
+  sheet.getRange(1, 1, allValues.length, headers.length).setValues(allValues);
+}
+
+function normalizeHeaders_(headers) {
+  return Array.isArray(headers)
+    ? headers.map((h) => normalizeText(h)).filter(Boolean)
+    : [];
+}
+
+function ensureHeader_(headers, headerName) {
+  const target = normalizeText(headerName).toLowerCase();
+  const exists = headers.some((h) => normalizeText(h).toLowerCase() === target);
+  if (!exists) {
+    headers.push(headerName);
+  }
 }
 
 function getSheetHeaders(ss, sheetName) {
@@ -494,13 +602,7 @@ function parseArrayOfObjectsTable(rows) {
   return {
     success: true,
     headers: headers,
-    rows: normalizedRows.map((row) => {
-      const result = {};
-      headers.forEach((h) => {
-        result[h] = row[h];
-      });
-      return result;
-    })
+    rows: normalizedRows.map((row) => mapRowToHeaderObject_(row, headers))
   };
 }
 
@@ -521,10 +623,7 @@ function parseColumnsRowsTable(columns, rows) {
     }
 
     if (row && typeof row === 'object') {
-      headers.forEach((h) => {
-        result[h] = row[h];
-      });
-      return result;
+      return mapRowToHeaderObject_(row, headers);
     }
 
     headers.forEach((h) => {
@@ -683,6 +782,14 @@ function getRowField(row, fieldName) {
 function isYesValue(value) {
   const normalized = normalizeCode(value);
   return normalized === 'Y' || normalized === '1' || normalized === 'TRUE';
+}
+
+function parseShiftHours_(value) {
+  const normalized = normalizeText(value).replace(',', '.');
+  if (!normalized) return 0;
+
+  const hours = Number(normalized);
+  return Number.isNaN(hours) ? 0 : hours;
 }
 
 function parseBody(raw) {

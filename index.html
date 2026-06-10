@@ -920,7 +920,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "2026-06-08-6";
+    const APP_VERSION = "2026-06-08-9";
     const MENU_IMAGE_FILE_ID = "1VClveKVEt0bSFFveOzOpSVdY6RuqWp5K";
     const MENU_IMAGE_URL = `https://drive.usercontent.google.com/download?id=${MENU_IMAGE_FILE_ID}`;
     const MENU_IMAGE_VIEW_URL = `https://drive.google.com/file/d/${MENU_IMAGE_FILE_ID}/preview`;
@@ -933,7 +933,7 @@
     const MENU_IMAGE_MIN_WIDTH = 1400;
     const DAY_NAMES = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
     // const API_BASE_URL = "https://script.google.com/macros/s/AKfycbwot31d9IRGYRFd_gXHV_U7F7k50bD2_bGPuAvIjghap9fR3vN1kugLmz0Mv-E_bNrD/exec";
-    const API_BASE_URL = "https://script.google.com/macros/s/AKfycbxUT83jZ03rKV5TUC0L0ycECWIDSY-xGAYEIvb46XIfaDAuSYX6wlXYbpQAA448i7g6eg/exec";
+    const API_BASE_URL = "https://script.google.com/macros/s/AKfycbwbbN05bR4MgRV7swAcIo3b-6P9f0k_mnH_hK5sqXM3BPaTrtINleeeu1r5MWgl0Bdxug/exec";
 
     // Force a versioned URL so users don't stay on stale HTML after deploy.
     (function enforceVersionedUrl() {
@@ -1257,6 +1257,51 @@
       return response.json();
     }
 
+    function getShiftByCode(shiftCode) {
+      if (!shiftCode) return null;
+      const normalizedCode = normalizeCode(shiftCode);
+      return workbookState.shifts.find((item) => normalizeCode(item.code) === normalizedCode) || null;
+    }
+
+    function parseHoursValue(raw) {
+      const normalized = String(raw ?? "").trim().replace(",", ".");
+      if (!normalized) return 0;
+
+      const hours = Number(normalized);
+      return Number.isNaN(hours) ? 0 : hours;
+    }
+
+    function parseHoursFromShiftName(name) {
+      const text = normalizeText(name);
+      if (!text) return 0;
+
+      const match = text.match(/(\d+(?:[.,]\d+)?)\s*h\b/i);
+      return match ? parseHoursValue(match[1]) : 0;
+    }
+
+    function getShiftHours(shift) {
+      if (!shift) return 0;
+
+      const fromField = parseHoursValue(shift.shhours ?? shift.SHHOURS ?? shift.ShHours);
+      if (fromField > 0) return fromField;
+
+      return parseHoursFromShiftName(shift.name);
+    }
+
+    function applyOvertimeByShift(entry) {
+      if (!entry.shiftCode || entry.dayOff === "Y") return;
+
+      const shift = getShiftByCode(entry.shiftCode);
+      if (!shift) return;
+
+      if (getShiftHours(shift) >= 12) {
+        entry.overtime = "Y";
+        return;
+      }
+
+      entry.overtime = "N";
+    }
+
     function getMealsForShift(shiftCode, overtimeOnly) {
       if (!shiftCode) return [];
 
@@ -1297,6 +1342,7 @@
         overtimeMenuCode: "",
         overtimeMealTouched: false,
         overtimeMenuTouched: false,
+        overtimeTouched: false,
         dayOff: "N"
       };
       return state.dayEntries[dayKey];
@@ -1311,6 +1357,7 @@
       entry.overtimeMenuCode = "";
       entry.overtimeMealTouched = false;
       entry.overtimeMenuTouched = false;
+      entry.overtimeTouched = false;
     }
 
     function applyDefaultDaySelections(entry) {
@@ -1322,6 +1369,7 @@
       entry.overtimeMenuCode = "";
       entry.overtimeMealTouched = false;
       entry.overtimeMenuTouched = false;
+      entry.overtimeTouched = false;
     }
 
     function escapeHtml(value) {
@@ -1415,9 +1463,14 @@
 
       if (!isDayOff && !entry.shiftCode && workbookState.shifts.length === 1) {
         entry.shiftCode = workbookState.shifts[0].code;
+        entry.overtimeTouched = false;
+        applyOvertimeByShift(entry);
       }
 
       const hasShift = Boolean(entry.shiftCode);
+      if (!isDayOff && hasShift && !entry.overtimeTouched) {
+        applyOvertimeByShift(entry);
+      }
       const shiftOptions = optionsHtml(workbookState.shifts, entry.shiftCode, "Chọn ca");
       const mainMeals = getMealsForShift(entry.shiftCode, false);
       if (!mainMeals.some((item) => item.code === entry.mealCode)) entry.mealCode = "";
@@ -1546,12 +1599,15 @@
       }
 
       if (field === "shiftCode") {
+        entry.shiftCode = normalizeCode(value);
         entry.mealCode = "";
         entry.menuCode = "";
         entry.overtimeMealCode = "";
         entry.overtimeMenuCode = "";
         entry.overtimeMealTouched = false;
         entry.overtimeMenuTouched = false;
+        entry.overtimeTouched = false;
+        applyOvertimeByShift(entry);
       }
 
       if (field === "mealCode") {
@@ -1568,12 +1624,15 @@
         entry.overtimeMenuTouched = true;
       }
 
-      if (field === "overtime" && entry.overtime !== "Y") {
-        entry.overtime = "N";
-        entry.overtimeMealCode = "";
-        entry.overtimeMenuCode = "";
-        entry.overtimeMealTouched = false;
-        entry.overtimeMenuTouched = false;
+      if (field === "overtime") {
+        entry.overtimeTouched = true;
+        if (entry.overtime !== "Y") {
+          entry.overtime = "N";
+          entry.overtimeMealCode = "";
+          entry.overtimeMenuCode = "";
+          entry.overtimeMealTouched = false;
+          entry.overtimeMenuTouched = false;
+        }
       }
 
       buildMenuCards();
@@ -1745,7 +1804,12 @@
           throw new Error(result.message || "Bootstrap failed");
         }
 
-        workbookState.shifts = result.shifts || [];
+        workbookState.shifts = (result.shifts || []).map((shift) => ({
+          ...shift,
+          code: normalizeCode(shift.code),
+          name: normalizeText(shift.name),
+          shhours: parseHoursValue(shift.shhours) || parseHoursFromShiftName(shift.name)
+        }));
         workbookState.meals = result.meals || [];
         workbookState.menus = result.menus || [];
         workbookState.udc = result.udc || [];
