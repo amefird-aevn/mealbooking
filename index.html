@@ -920,16 +920,28 @@
   </div>
 
   <script>
-    const APP_VERSION = "2026-06-08-9";
+    const APP_VERSION = "2026-06-12-2";
     const MENU_IMAGE_FILE_ID = "1VClveKVEt0bSFFveOzOpSVdY6RuqWp5K";
-    const MENU_IMAGE_URL = `https://drive.usercontent.google.com/download?id=${MENU_IMAGE_FILE_ID}`;
-    const MENU_IMAGE_VIEW_URL = `https://drive.google.com/file/d/${MENU_IMAGE_FILE_ID}/preview`;
-    const MENU_IMAGE_SOURCES = [
-      MENU_IMAGE_URL,
-      `https://drive.google.com/uc?export=download&id=${MENU_IMAGE_FILE_ID}`,
-      `https://drive.google.com/uc?export=view&id=${MENU_IMAGE_FILE_ID}`,
-      `https://drive.google.com/thumbnail?id=${MENU_IMAGE_FILE_ID}&sz=w5000`
-    ];
+
+    function buildMenuImageSources(cacheKey = `${APP_VERSION}-${Date.now()}`) {
+      const bust = (url) => {
+        const parsed = new URL(url);
+        parsed.searchParams.set("v", cacheKey);
+        return parsed.toString();
+      };
+      return [
+        bust(`https://drive.usercontent.google.com/download?id=${MENU_IMAGE_FILE_ID}`),
+        bust(`https://drive.google.com/uc?export=download&id=${MENU_IMAGE_FILE_ID}`),
+        bust(`https://drive.google.com/uc?export=view&id=${MENU_IMAGE_FILE_ID}`),
+        bust(`https://drive.google.com/thumbnail?id=${MENU_IMAGE_FILE_ID}&sz=w5000`)
+      ];
+    }
+
+    function buildMenuImageViewUrl(cacheKey = `${APP_VERSION}-${Date.now()}`) {
+      const parsed = new URL(`https://drive.google.com/file/d/${MENU_IMAGE_FILE_ID}/preview`);
+      parsed.searchParams.set("v", cacheKey);
+      return parsed.toString();
+    }
     const MENU_IMAGE_MIN_WIDTH = 1400;
     const DAY_NAMES = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
     // const API_BASE_URL = "https://script.google.com/macros/s/AKfycbwot31d9IRGYRFd_gXHV_U7F7k50bD2_bGPuAvIjghap9fR3vN1kugLmz0Mv-E_bNrD/exec";
@@ -993,6 +1005,8 @@
     let menuPinchStartDistance = 0;
     let menuPinchStartScale = 1;
     let menuLastTapAt = 0;
+    let menuImageObjectUrl = null;
+    let menuImageCacheKey = "";
 
     const workbookState = {
       ready: false,
@@ -1136,7 +1150,14 @@
       setMenuZoom(menuZoomState.scale + delta);
     }
 
+    function revokeMenuImageObjectUrl() {
+      if (!menuImageObjectUrl) return;
+      URL.revokeObjectURL(menuImageObjectUrl);
+      menuImageObjectUrl = null;
+    }
+
     function resetMenuImageViewer() {
+      revokeMenuImageObjectUrl();
       menuImageLoader.classList.remove("hidden");
       menuImageScroll.hidden = true;
       menuImagePreview.hidden = true;
@@ -1172,44 +1193,73 @@
 
     function loadMenuImageInFrame() {
       showMenuImageContent("iframe");
-      menuImageFrame.src = MENU_IMAGE_VIEW_URL;
+      menuImageFrame.src = buildMenuImageViewUrl(menuImageCacheKey);
     }
 
     function isMenuImageSharpEnough(image) {
       return image.naturalWidth >= MENU_IMAGE_MIN_WIDTH;
     }
 
-    function tryLoadMenuImage(urls, index) {
+    async function fetchMenuImageBlob(url) {
+      const response = await fetch(url, {
+        cache: "no-store",
+        referrerPolicy: "no-referrer"
+      });
+      if (!response.ok) {
+        throw new Error(`Menu image fetch failed: ${response.status}`);
+      }
+      const blob = await response.blob();
+      if (!blob.type.startsWith("image/")) {
+        throw new Error("Menu image response is not an image");
+      }
+      return blob;
+    }
+
+    function probeMenuImageObjectUrl(objectUrl, urls, index) {
+      const candidate = new Image();
+      candidate.onload = () => {
+        const hasSharperOption = index < urls.length - 1;
+        if (hasSharperOption && !isMenuImageSharpEnough(candidate)) {
+          URL.revokeObjectURL(objectUrl);
+          tryLoadMenuImage(urls, index + 1);
+          return;
+        }
+
+        revokeMenuImageObjectUrl();
+        menuImageObjectUrl = objectUrl;
+        menuImagePreview.src = objectUrl;
+        showMenuImageContent("image");
+        initMenuImageDimensions();
+      };
+      candidate.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        tryLoadMenuImage(urls, index + 1);
+      };
+      candidate.src = objectUrl;
+    }
+
+    async function tryLoadMenuImage(urls, index) {
       if (index >= urls.length) {
         loadMenuImageInFrame();
         return;
       }
 
-      const candidate = new Image();
-      candidate.referrerPolicy = "no-referrer";
-      candidate.onload = () => {
-        const hasSharperOption = index < urls.length - 1;
-        if (hasSharperOption && !isMenuImageSharpEnough(candidate)) {
-          tryLoadMenuImage(urls, index + 1);
-          return;
-        }
-
-        menuImagePreview.src = urls[index];
-        showMenuImageContent("image");
-        initMenuImageDimensions();
-      };
-      candidate.onerror = () => {
+      try {
+        const blob = await fetchMenuImageBlob(urls[index]);
+        probeMenuImageObjectUrl(URL.createObjectURL(blob), urls, index);
+      } catch (error) {
+        console.warn("Menu image source failed", urls[index], error);
         tryLoadMenuImage(urls, index + 1);
-      };
-      candidate.src = urls[index];
+      }
     }
 
     function openMenuImageViewer() {
       resetMenuImageViewer();
+      menuImageCacheKey = `${APP_VERSION}-${Date.now()}`;
       menuImageOverlay.classList.add("show");
       menuImageOverlay.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
-      tryLoadMenuImage(MENU_IMAGE_SOURCES, 0);
+      tryLoadMenuImage(buildMenuImageSources(menuImageCacheKey), 0);
     }
 
     function closeMenuImageViewer() {
