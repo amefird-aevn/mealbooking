@@ -27,6 +27,12 @@ function doGet(e) {
       return jsonResponse(handleLogin(epcode, eppasswd));
     }
 
+    if (action === 'getordersbydaterange') {
+      const datetime1 = normalizeText(e.parameter.datetime1);
+      const datetime2 = normalizeText(e.parameter.datetime2);
+      return jsonResponse(handleGetOrdersByDateRange(datetime1, datetime2));
+    }
+
     return jsonResponse({ success: false, message: 'Unsupported action' });
   } catch (error) {
     return jsonResponse({ success: false, message: String(error && error.message ? error.message : error) });
@@ -126,6 +132,55 @@ function handleLogin(epcode, eppasswd) {
     employee: employee,
     alreadyRegistered: alreadyRegistered,
     registrationWindow: registration
+  };
+}
+
+function handleGetOrdersByDateRange(datetime1, datetime2) {
+  if (!datetime1 || !datetime2) {
+    return { success: false, message: 'Thiếu datetime1 hoặc datetime2' };
+  }
+
+  const fromDate = parseInputDateTime_(datetime1, false);
+  const toDate = parseInputDateTime_(datetime2, true);
+
+  if (!fromDate || !toDate) {
+    return {
+      success: false,
+      message: 'Định dạng datetime không hợp lệ. Ví dụ: yyyy-MM-dd HH:mm:ss'
+    };
+  }
+
+  if (toDate.getTime() < fromDate.getTime()) {
+    return { success: false, message: 'datetime2 phải lớn hơn hoặc bằng datetime1' };
+  }
+
+  const ss = getWorkbook();
+  const rows = readAllSheetObjects_(ss, SHEET_NAMES.orders);
+  const startMs = fromDate.getTime();
+  const endMs = toDate.getTime();
+
+  const records = rows
+    .filter((row) => {
+      const dateValue = parseInputDateTime_(getRowField(row, 'date'), false);
+      if (!dateValue) return false;
+
+      const time = dateValue.getTime();
+      return time >= startMs && time <= endMs;
+    })
+    .map((row) => {
+      const normalized = {};
+      ORDERS_HEADERS.forEach((header) => {
+        normalized[header] = getRowField(row, header);
+      });
+      return normalized;
+    });
+
+  return {
+    success: true,
+    total: records.length,
+    datetime1: formatDateTime_(fromDate),
+    datetime2: formatDateTime_(toDate),
+    records: records
   };
 }
 
@@ -715,6 +770,27 @@ function readSheetObjects(ss, sheetName) {
   });
 }
 
+function readAllSheetObjects_(ss, sheetName) {
+  const sheet = ss.getSheetByName(sheetName);
+  if (!sheet) return [];
+
+  const lastRow = sheet.getLastRow();
+  const lastColumn = sheet.getLastColumn();
+  if (lastRow < 2 || lastColumn < 1) return [];
+
+  // Read by fixed range to include all rows even if sheet has active filters.
+  const values = sheet.getRange(1, 1, lastRow, lastColumn).getValues();
+  const headers = values[0].map((h) => normalizeText(h));
+
+  return values.slice(1).map((row) => {
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = row[idx];
+    });
+    return obj;
+  });
+}
+
 function getWorkbook() {
   const spreadsheetId = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
   if (!spreadsheetId) {
@@ -754,6 +830,42 @@ function getISOWeekYear_(dateValue) {
 
 function formatDate_(value) {
   return Utilities.formatDate(value, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+}
+
+function formatDateTime_(value) {
+  return Utilities.formatDate(value, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+}
+
+function parseInputDateTime_(value, isEndBoundary) {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return new Date(value.getTime());
+  }
+
+  const text = normalizeText(value);
+  if (!text) return null;
+
+  const normalized = text.replace('T', ' ').replace(/Z$/, '');
+  const match = normalized.match(/^(\d{4})[-\/]?(\d{2})[-\/]?(\d{2})(?:\s+(\d{2})(?::(\d{2}))?(?::(\d{2}))?)?$/);
+  if (match) {
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const hasTime = Boolean(match[4]);
+    const hour = hasTime ? Number(match[4]) : (isEndBoundary ? 23 : 0);
+    const minute = hasTime ? Number(match[5] || 0) : (isEndBoundary ? 59 : 0);
+    const second = hasTime ? Number(match[6] || 0) : (isEndBoundary ? 59 : 0);
+
+    const parsed = new Date(year, month - 1, day, hour, minute, second, 0);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+
+  const fallback = new Date(text);
+  if (Number.isNaN(fallback.getTime())) {
+    return null;
+  }
+  return fallback;
 }
 
 function normalizeText(value) {
